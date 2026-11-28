@@ -1,0 +1,1 @@
+Design a parking lot system where different types of vehicles can park, and the system manages spot assignment and calculates fees upon exit.
