@@ -6,8 +6,11 @@ Design a parking lot system where different types of vehicles can park, and the 
 Questions:
 
 1. what are the different type of vehicles to be supported?
+    motorcycle, car, large
 2. how is fee computed, what is it based on?
+    hourly basis
 3. is the fee rate same for all types vehicles
+    yes
 
 
 Requirements:
@@ -20,10 +23,10 @@ Requirements:
 
 Out of Scope:
 
+- concurrency
 - payment processing
 - multi-floor
 - route to slot
-- concurrency
 - UI
 
 
@@ -47,7 +50,7 @@ Relationships:
 Class-Design:
 
 
-Class ParkingLot:
+Class ParkingLot: //orchestrator
     - spots: []ParkingSpots
     - occupiedSpots: map[int]bool
     - tickets: map[int]Ticket
