@@ -15,6 +15,8 @@ type ParkingLot struct {
 	activeTickets map[int]Ticket
 	hourlyRate float32
 
+	now func() time.Time
+
 	nextTicketId int
 }
 
@@ -24,11 +26,12 @@ func NewParkingLot(spots []ParkingSpot, hourlyRate float32) *ParkingLot {
 		occupiedSpots: make(map[int]bool, len(spots)),
 		activeTickets: make(map[int]Ticket, len(spots)),
 		hourlyRate: hourlyRate,
+		now: time.Now,
 	}
 }
 
 func (this *ParkingLot) enter(vehicleType VehicleType) (Ticket, error) {
-	entryTime := time.Now()
+	entryTime := this.now()
 	var ticket Ticket
 
 	this.mu.Lock()
@@ -64,7 +67,7 @@ func (this *ParkingLot) enter(vehicleType VehicleType) (Ticket, error) {
 
 
 func (this *ParkingLot) exit(ticketId int) (float32, error) {
-	exitTime := time.Now()
+	exitTime := this.now()
 	var fee float32
 
 	this.mu.Lock()
