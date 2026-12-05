@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func newTestLot() *ParkingLot {
@@ -19,22 +20,26 @@ func newTestLot() *ParkingLot {
 func TestEnterAssignsMatchingSpot(t *testing.T) {
 	pl := newTestLot()
 	ticket, err := pl.enter(v_car)
-	assert.NoError(t, err)
+	require.NoError(t, err)
+
 	assert.Equal(t, 2, ticket.getSpotId())
 }
 
 func TestEnterFailsWhenTypeFull(t *testing.T) {
 	pl := newTestLot()
-	pl.enter(v_car)
 	_, err := pl.enter(v_car)
+	require.NoError(t, err)
+
+	_, err = pl.enter(v_car)
 	assert.Error(t, err)
 }
 
 func TestExitFreesSpot(t *testing.T) {
 	pl := newTestLot()
-	ticket, _ := pl.enter(v_car)
-	_, err := pl.exit(ticket.getId())
-	assert.NoError(t, err)
+	ticket, err := pl.enter(v_car)
+	require.NoError(t, err)
+	_, err = pl.exit(ticket.getId())
+	require.NoError(t, err)
 
 	_, err = pl.enter(v_car)
 	assert.NoError(t, err)
@@ -48,36 +53,44 @@ func TestExitInvalidTicket(t *testing.T) {
 
 func TestExitTwiceFails(t *testing.T) {
 	pl := newTestLot()
-	ticket, _ := pl.enter(v_car)
-	pl.exit(ticket.getId())
+	ticket, err := pl.enter(v_car)
+	require.NoError(t, err)
+	_, err = pl.exit(ticket.getId())
+	require.NoError(t, err)
 
-	_, err := pl.exit(ticket.getId())
+	_, err = pl.exit(ticket.getId())
 	assert.Error(t, err)
 }
 
-func TestMinFeeIsOneHour(t *testing.T) {
-	pl := newTestLot()
-	ticket, _ := pl.enter(v_car)
-	fee, _ := pl.exit(ticket.getId())
-
-	assert.Equal(t, float32(1.0), fee)
-}
-
 func TestFeeComputation(t *testing.T) {
+	const rate = 10.0
 	tests := []struct{
-		duration int
+		name     string
+		stay     time.Duration
 		expected float32
-	}{{0, 1.0}, {59, 1.0}, {60, 1.0}, {61, 2.0}}
+	}{
+		{"zero stay charges minimum", 0, 1 * rate},
+		{"under one hour", 59 * time.Minute, 1 * rate},
+		{"exactly one hour", 1 * time.Hour, 1 * rate},
+		{"just over one hour", 61 * time.Minute, 2 * rate},
+		{"exactly two hours", 2 * time.Hour, 2* rate},
+		{"partial hour rounds up", 2*time.Hour + 30*time.Minute, 3*rate},
+	}
 	
-	pl := newTestLot()
-	current := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
-	pl.now = func() time.Time { return current }
-	
-	for _, test := range tests {
-		ticket, _ := pl.enter(v_car)
-		current = current.Add(time.Duration(test.duration) * time.Minute)
-		fee, _ := pl.exit(ticket.getId())
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			pl := NewParkingLot([]ParkingSpot{NewParkingSpot(1, s_car)}, rate)
+			current := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+			pl.now = func() time.Time { return current }
 
-		assert.Equal(t, fee, test.expected)
+			ticket, err := pl.enter(v_car)
+			require.NoError(t, err)
+
+			current = current.Add(tc.stay)
+			fee, err := pl.exit(ticket.getId())
+			require.NoError(t, err)
+
+			assert.Equal(t, tc.expected, fee)
+		})
 	}
 }
