@@ -3,10 +3,13 @@ package parkinglot
 import (
 	"errors"
 	"math"
+	"sync"
 	"time"
 )
 
 type ParkingLot struct {
+	mu sync.Mutex
+
 	spots []ParkingSpot
 	occupiedSpots map[int]bool
 	activeTickets map[int]Ticket
@@ -27,6 +30,9 @@ func NewParkingLot(spots []ParkingSpot, hourlyRate float32) *ParkingLot {
 func (this *ParkingLot) enter(vehicleType VehicleType) (Ticket, error) {
 	entryTime := time.Now()
 	var ticket Ticket
+
+	this.mu.Lock()
+	defer this.mu.Unlock()
 
 	//get a spot
 	var spot ParkingSpot
@@ -60,6 +66,9 @@ func (this *ParkingLot) enter(vehicleType VehicleType) (Ticket, error) {
 func (this *ParkingLot) exit(ticketId int) (float32, error) {
 	exitTime := time.Now()
 	var fee float32
+
+	this.mu.Lock()
+	defer this.mu.Unlock()
 
 	//validate ticket
 	ticket, found := this.activeTickets[ticketId]
