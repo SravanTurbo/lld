@@ -39,6 +39,7 @@ Out of scope:
 
 - dynamic loading of config
 - metics and monitoring
+- config validations
 
 
 Entities:
@@ -52,36 +53,32 @@ Class-Design:
 
 Class EndpointConfig:
     - endpoint: string
-    - algorithm: RateLimitingAlgorithm
-    - params: json
+    - algo: algoConfig
+
+interface algoConfig:
+    + newRateLimiter() Limiter
+
+class RateLimter:
+    - limiters: map[api]Limiter
+    - defaultLimiter: Limiter 
+
+interface Limiter:
+    + allow(userId) bool
+
+Class FWCounter:
+    - count: int
+    - windowStart: time.Time
 
 Class FixedWindowRateLimiter:
     - capcaity: int
     - window: time.duration
     - counters: map[string]FWCounter
 
-Class FWCounter:
-    - count: int
-    - windowStart: time.Time
+class TokenBucket:
+    - tokens: int
+    - lastRefillAt: time.Time
 
 Class TokenBucketRateLimiter:
     - capacity: int
     - refillRatePerSecond: int
-    - counters: map[string]TBCounter
-
-class TBCounter:
-    - count: int
-    - lastRefillAt: time.Time
-
-class RateLimter:
-    - limiters: map[api]*Limiter
-    - defaultLimiter: *Limiter 
-
-interface Limiter:
-    + allow(userId, endpoint) bool
-
-class LimiterFactory:
-    + createLimiter(config) *Limiter
-
-enum RateLimitingAlgorithm - FIXED_WINDOW, SLIDING_WINDOW, TOKEN_BUCKET
-
+    - buckets: map[string]TokenBucket
