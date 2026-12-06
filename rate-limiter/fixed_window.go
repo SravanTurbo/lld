@@ -50,8 +50,11 @@ func (this *fixedWindowLimiter) allow(userId string, now time.Time) bool {
 
 	if !found {
 		this.mu.Lock()
-		counter = &fwCounter{ count: 0, windowStart: now }
-		this.counters[userId] = counter
+		//double-check 
+		if _, found = this.counters[userId]; !found {
+			this.counters[userId] = &fwCounter{ count: 0, windowStart: now }
+		}
+		counter = this.counters[userId]
 		this.mu.Unlock()
 	} 
 	

@@ -1,6 +1,7 @@
 package ratelimiter
 
 import (
+	"sync"
 	"time"
 )
 
@@ -14,11 +15,13 @@ func (c TokenBucketConfig) newLimiter() Limiter {
 }
 
 type tokenBucket struct {
+	mu sync.Mutex
 	tokens float32
 	lastRefillAt time.Time
 }
 
 type tokenBucketLimiter struct {
+	mu sync.RWMutex
 	capacity int
 	refillRatePerSecond float32
 	buckets map[string]*tokenBucket
@@ -34,16 +37,26 @@ func newTokenBucketLimiter(config TokenBucketConfig) *tokenBucketLimiter {
 
 func (this *tokenBucketLimiter) allow(userId string, now time.Time) bool {
 	// get bucket - create if not present
+	this.mu.RLock()
 	bucket, found := this.buckets[userId]
+	this.mu.RUnlock()
 	if !found {
-		bucket = &tokenBucket{tokens: 0, lastRefillAt: now}
-		this.buckets[userId] = bucket
+		this.mu.Lock()
+		//double-check
+		if _, found := this.buckets[userId]; !found {
+			this.buckets[userId] = &tokenBucket{tokens: float32(this.capacity), lastRefillAt: now}
+		}
+		bucket = this.buckets[userId]
+		this.mu.Unlock()
 	}
+
+	bucket.mu.Lock()
+	defer bucket.mu.Unlock()
 	
 	// add tokens based on refillTime, update refillTime & cap at capacity
 	duration := now.Sub(bucket.lastRefillAt).Milliseconds()
 	if duration > 0 {
-		bucket.tokens = float32(duration) * (this.refillRatePerSecond) / 1000.0
+		bucket.tokens += float32(duration) * (this.refillRatePerSecond) / 1000.0
 		if bucket.tokens > float32(this.capacity) {
 			bucket.tokens = float32(this.capacity)
 		}

@@ -12,6 +12,8 @@ type RateLimiter struct {
 func NewRateLimiter(configs []EndpointConfig, defaultConfig EndpointConfig) RateLimiter {
 	var ratelimiter RateLimiter
 
+	ratelimiter.limiters = make(map[string]Limiter)
+
 	for _, cfg := range configs {
 		ratelimiter.limiters[cfg.Endpoint] = cfg.Algo.newLimiter()
 	}
@@ -27,6 +29,7 @@ func (this *RateLimiter) Allow(endpoint string, userId string) bool {
 	limiter, found := this.limiters[endpoint]
 	if !found {
 		limiter = this.defaultLimiter
+		userId = endpoint + ":" + userId //perEndpoint limits for default
 	}
 
 	return limiter.allow(userId, this.now())
